@@ -6,6 +6,8 @@
 
 #include "gspell-config.h"
 #include "gspell-language.h"
+#include <dlfcn.h>
+#include <stdint.h>
 #include <string.h>
 #include <glib/gi18n-lib.h>
 #include <enchant.h>
@@ -37,6 +39,60 @@ G_DEFINE_BOXED_TYPE (GspellLanguage,
 		     gspell_language_copy,
 		     gspell_language_free)
 
+#define ICU_PLUGIN "libgspell-icu.so"
+
+/* What may be opened, said to who reads the library without running it:
+ * <https://uapi-group.org/specifications/specs/elf_dlopen_metadata/>.
+ */
+#define DLOPEN_NOTE \
+	"[{\"feature\":\"icu\",\"description\":\"names of languages\"," \
+	"\"priority\":\"recommended\",\"soname\":[\"" ICU_PLUGIN "\"]}]"
+static const struct
+{
+	uint32_t namesz, descsz, type;
+	char name[4];
+	_Alignas (4) char desc[sizeof DLOPEN_NOTE];
+} dlopen_note __attribute__ ((used, section (".note.dlopen"), aligned (4))) =
+	{ 4, sizeof DLOPEN_NOTE, 0x407c0c0a, "FDO", DLOPEN_NOTE };
+
+/* Returns: (transfer full): the name of a language, in the current locale, by
+ * the plugin with the ICU library (gspell-icu.c); without that plugin, the
+ * language's code.
+ */
+static gchar *
+get_language_name (const gchar *language_code)
+{
+	static gboolean opened = FALSE;
+	static __typeof__ (&_gspell_icu_get_language_name_from_code) name_from_code = NULL;
+	gchar *name;
+
+	if (!opened)
+	{
+		void *plugin = dlopen (ICU_PLUGIN, RTLD_NOW);
+
+		opened = TRUE;
+		if (plugin != NULL)
+		{
+			name_from_code = (__typeof__ (name_from_code))
+				dlsym (plugin, "_gspell_icu_get_language_name_from_code");
+		}
+	}
+
+	if (name_from_code == NULL)
+	{
+		return g_strdup (language_code);
+	}
+
+	name = name_from_code (language_code, NULL);
+	if (name == NULL)
+	{
+		/* Translators: %s is the language ISO code. */
+		name = g_strdup_printf (C_("language", "Unknown (%s)"), language_code);
+	}
+
+	return name;
+}
+
 static void
 spell_language_dict_describe_cb (const gchar * const language_code,
                                  const gchar * const provider_name,
@@ -64,13 +120,7 @@ spell_language_dict_describe_cb (const gchar * const language_code,
 	language = g_new0 (GspellLanguage, 1);
 	language->code = g_strdup (language_code);
 
-	language->name = _gspell_icu_get_language_name_from_code (language_code, NULL);
-	if (language->name == NULL)
-	{
-		/* Translators: %s is the language ISO code. */
-		language->name = g_strdup_printf (C_("language", "Unknown (%s)"), language_code);
-	}
-
+	language->name = get_language_name (language_code);
 	language->collate_key = g_utf8_collate_key (language->name, -1);
 
 	*available_languages = g_list_prepend (*available_languages, language);

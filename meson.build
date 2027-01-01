@@ -23,10 +23,9 @@ GSPELL_PUBLIC_DEPS = [
   dependency('gtk+-3.0', version: '>= 3.20'),
   dependency('enchant-2', version: '>= 2.2'),
 ]
-gspell_private_deps = [
-  dependency('icu-uc'),
-]
-GSPELL_DEPS = [GSPELL_PUBLIC_DEPS, gspell_private_deps]
+GSPELL_DEPS = GSPELL_PUBLIC_DEPS
+# Of the plugin alone.
+GSPELL_ICU_DEPS = [dependency('glib-2.0'), dependency('icu-uc')]
 
 # gspell-config.h
 

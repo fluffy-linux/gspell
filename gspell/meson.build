@@ -50,7 +50,6 @@ gspell_private_c_files = [
   'gspell-context-menu.c',
   'gspell-current-word-policy.c',
   'gspell-entry-utils.c',
-  'gspell-icu.c',
   'gspell-init.c',
   'gspell-inline-checker-text-buffer.c',
   'gspell-text-iter.c',
@@ -102,6 +101,17 @@ GSPELL_STATIC_DEP = declare_dependency(
   link_with: gspell_static_lib,
   sources: gspell_enum_types[1],
   dependencies: GSPELL_DEPS,
+)
+
+# The names of languages, by the ICU library: a plugin, which gspell-language.c
+# opens.
+GSPELL_ICU_SOURCE = files('gspell-icu.c')
+shared_module(
+  'gspell-icu',
+  GSPELL_ICU_SOURCE,
+  include_directories: ROOT_INCLUDE_DIR,
+  dependencies: GSPELL_ICU_DEPS,
+  install: true,
 )
 
 symbol_map = 'symbol.map'

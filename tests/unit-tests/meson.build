@@ -17,8 +17,8 @@ unit_tests_install_dir = join_paths(
 foreach test_name : unit_tests
   test_exe = executable(
     test_name,
-    test_name + '.c',
-    dependencies: GSPELL_STATIC_DEP,
+    [test_name + '.c', test_name == 'test-icu' ? GSPELL_ICU_SOURCE : []],
+    dependencies: [GSPELL_STATIC_DEP, test_name == 'test-icu' ? GSPELL_ICU_DEPS : []],
     install: get_option('install_tests'),
     install_dir: unit_tests_install_dir,
   )
